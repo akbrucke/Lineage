@@ -29,7 +29,7 @@ public:
         // k = 0 is oldest sample (exiting lookahead now -> weight 1.0)
         // k = lookaheadSamples is newest sample (entering lookahead -> weight 0.0)
         attackWeights.resize (lookaheadSamples + 1);
-        const int flatTopSamples = std::max (3, static_cast<int> (std::round (0.0001 * fs))); // ~0.1 ms (4-5 samples) flat crest
+        const int flatTopSamples = std::max (3, static_cast<int> (std::round (0.0001 * fs)));
 
         for (int k = 0; k <= lookaheadSamples; ++k)
         {
@@ -44,6 +44,10 @@ public:
             }
         }
 
+        // Program-dependent release integrator (~65 ms attack / ~180 ms decay)
+        stressAttackCoeff = static_cast<float> (std::exp (-1.0 / (fs * 0.065)));
+        stressDecayCoeff  = static_cast<float> (std::exp (-1.0 / (fs * 0.180)));
+
         reset();
     }
 
@@ -55,6 +59,7 @@ public:
 
         sustainGrDb = 0.0f;
         transientGrDb = 0.0f;
+        sustainStress = 0.0f;
         holdCounter = 0;
         lastTotalGrDb = 0.0f;
     }
@@ -68,6 +73,9 @@ public:
     {
         return lastTotalGrDb;
     }
+
+    float getLastSustainGrDb() const noexcept   { return sustainGrDb; }
+    float getLastTransientGrDb() const noexcept { return transientGrDb; }
 
     // Feeds current detected true-peak (linear) and transient confidence alpha [0, 1],
     // returns linear gain multiplier g_total[n] <= 1.0 aligned to the lookahead output.
@@ -105,8 +113,10 @@ public:
             const float weightedOv = ov * w;
             rampedTotalReqDb = std::max (rampedTotalReqDb, weightedOv);
 
-            // Sustain path ignores pure transient spikes proportionally to (1 - alpha)
-            const float sustainShare = weightedOv * (1.0f - a);
+            // Power-curved sustain share keeps moderate crests in the fast transient path
+            // so lowering the ceiling by 0.9-1.0 dB doesn't pin down the slow sustain floor.
+            const float sustainWeight = std::pow (juce::jlimit (0.0f, 1.0f, 1.0f - a), 1.4f);
+            const float sustainShare  = weightedOv * sustainWeight;
             rampedSustainReqDb = std::max (rampedSustainReqDb, sustainShare);
 
             if (++readIdx >= ringSize)
@@ -117,8 +127,17 @@ public:
         if (++ringWriteIdx >= ringSize)
             ringWriteIdx = 0;
 
-        // 3. Update Sustain / Program Envelope (slow, smooth recovery)
-        const float progRelSec = std::max (0.010f, programReleaseMs * 0.001f);
+        // 3. Program-dependent adaptive release on Sustain / Program envelope:
+        //    Fast recovery (0.40x) on brief ceiling touches; slower (up to 1.45x) under continuous overload.
+        const float activeDemand = juce::jlimit (0.0f, 1.0f, rampedSustainReqDb / 3.0f);
+        if (activeDemand > sustainStress)
+            sustainStress = activeDemand + stressAttackCoeff * (sustainStress - activeDemand);
+        else
+            sustainStress = activeDemand + stressDecayCoeff * (sustainStress - activeDemand);
+
+        const float adaptiveScale = 0.40f + 1.05f * sustainStress;
+        const float effectiveProgRelMs = programReleaseMs * adaptiveScale;
+        const float progRelSec = std::max (0.008f, effectiveProgRelMs * 0.001f);
         const float progRelCoeff = std::exp (-1.0f / (static_cast<float> (fs) * progRelSec));
 
         if (rampedSustainReqDb >= sustainGrDb)
@@ -166,6 +185,9 @@ private:
 
     float sustainGrDb = 0.0f;
     float transientGrDb = 0.0f;
+    float sustainStress = 0.0f;
+    float stressAttackCoeff = 0.999f;
+    float stressDecayCoeff = 0.9995f;
     float lastTotalGrDb = 0.0f;
 };
 

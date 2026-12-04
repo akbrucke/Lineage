@@ -44,6 +44,9 @@ juce_add_binary_data(PluginAssets
 target_sources(Lineage PRIVATE
     Source/PluginProcessor.h
     Source/PluginProcessor.cpp
+    Source/PluginEditor.h
+    Source/PluginEditor.cpp
+    Source/PresetManager.h
     Source/DualStageGainComputer.h
     Source/LineageLimiter.h
     Source/TransientAnalyzer.h
