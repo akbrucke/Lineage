@@ -26,7 +26,27 @@ set(OPUS_BUILD_SHARED_LIBRARY OFF CACHE BOOL "" FORCE)
 set(OPUS_INSTALL_PKG_CONFIG_MODULE OFF CACHE BOOL "" FORCE)
 set(OPUS_INSTALL_CMAKE_CONFIG_MODULE OFF CACHE BOOL "" FORCE)
 
-FetchContent_MakeAvailable(JUCE opus)
+include(FetchContent)
+FetchContent_Declare(
+    clap_juce_extensions
+    GIT_REPOSITORY https://github.com/free-audio/clap-juce-extensions.git
+    GIT_TAG        main
+    GIT_SHALLOW    TRUE
+)
+FetchContent_MakeAvailable(clap_juce_extensions)
+
+FetchContent_MakeAvailable(JUCE opus clap_juce_extensions)
+
+if(WIN32)
+    set(LINEAGE_JUCE_FORMATS VST3)
+    set(LINEAGE_BUILD_CLAP TRUE)
+elseif(APPLE)
+    set(LINEAGE_JUCE_FORMATS VST3 AU)
+    set(LINEAGE_BUILD_CLAP FALSE)
+else() # Linux
+    set(LINEAGE_JUCE_FORMATS "")
+    set(LINEAGE_BUILD_CLAP TRUE)
+endif()
 
 juce_add_plugin(Lineage
     COMPANY_NAME "Hanging Puppet Audio"
@@ -40,7 +60,7 @@ juce_add_plugin(Lineage
     COPY_PLUGIN_AFTER_BUILD FALSE
     PLUGIN_MANUFACTURER_CODE HpAu
     PLUGIN_CODE Lnag
-    FORMATS VST3 CLAP
+    FORMATS ${LINEAGE_JUCE_FORMATS}
     PRODUCT_NAME "Lineage"
 )
 
@@ -82,4 +102,10 @@ PUBLIC
     juce::juce_recommended_config_flags
     juce::juce_recommended_lto_flags
     juce::juce_recommended_warning_flags
+)
+
+clap_juce_extensions_plugin(
+    TARGET Lineage
+    CLAP_ID "com.hangingpuppetaudio.lineage"
+    CLAP_FEATURES audio-effect mastering limiter stereo
 )

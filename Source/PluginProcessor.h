@@ -88,6 +88,7 @@ private:
     std::atomic<float>* programReleaseParam   = nullptr;
     std::atomic<float>* transientSoloParam    = nullptr;
     std::atomic<float>* codecModeParam        = nullptr;
+    std::atomic<float>* ditherModeParam       = nullptr;
 
     // Atomic meters for UI thread
     std::atomic<float> currentGainReductionDb { 0.0f };

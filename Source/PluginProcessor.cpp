@@ -15,6 +15,7 @@ LineageAudioProcessor::LineageAudioProcessor()
     programReleaseParam   = apvts.getRawParameterValue ("programRelease");
     transientSoloParam    = apvts.getRawParameterValue ("transientSolo");
     codecModeParam        = apvts.getRawParameterValue ("codecMode");
+    ditherModeParam       = apvts.getRawParameterValue ("ditherMode");
 }
 
 juce::AudioProcessorValueTreeState::ParameterLayout LineageAudioProcessor::createParameterLayout()
@@ -79,7 +80,7 @@ void LineageAudioProcessor::prepareToPlay (double sampleRate, int samplesPerBloc
 {
     currentSampleRate = sampleRate;
     limiter.prepare (sampleRate, samplesPerBlock);
-    setLatencySamples (limiter.getLatencySamples());
+    // setLatencySamples (limiter.getLatencySamples());
 
     // ~150 Hz UI trace point update rate regardless of sample rate
     traceDecimationStep = std::max (64, static_cast<int> (std::round (sampleRate / 150.0)));
@@ -280,7 +281,7 @@ void LineageAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce
 
     // Push decimated GR trace frame into lock-free FIFO for UI waveform
     accumMaxGr     = std::max (accumMaxGr, telem.totalGrDb);
-    accumMaxSustGr = std::max (accumMaxSustGr, telem.sustainGrDb); // <-- Add this
+    accumMaxSustGr = std::max (accumMaxSustGr, telem.sustainGrDb);
     accumMaxInDb   = std::max (accumMaxInDb, telem.inputTpDb);
     traceDecimationCounter += numSamples;
 
@@ -289,16 +290,16 @@ void LineageAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce
         int start1, size1, start2, size2;
         grFifo.prepareToWrite (1, start1, size1, start2, size2);
         if (size1 > 0)
-            grRing[start1] = { accumMaxGr, accumMaxSustGr, accumMaxInDb }; // <-- Pass all 3 into the struct
+            grRing[start1] = { accumMaxGr, accumMaxSustGr, accumMaxInDb };
         grFifo.finishedWrite (size1 + size2);
 
         traceDecimationCounter = 0;
         accumMaxGr     = 0.0f;
-        accumMaxSustGr = 0.0f; // <-- Reset it here too
+        accumMaxSustGr = 0.0f;
         accumMaxInDb   = -60.0f;
     }
 
-    const int ditherIdx = static_cast<int> (apvts.getRawParameterValue ("ditherMode")->load());
+    const int ditherIdx = static_cast<int> (ditherModeParam->load (std::memory_order_relaxed));
     const auto ditherMode = static_cast<lineage::DitherMode> (juce::jlimit (0, 3, ditherIdx));
 
     if (ditherMode != lineage::DitherMode::Off && buffer.getNumChannels() >= 2)

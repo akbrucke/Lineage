@@ -811,9 +811,7 @@ LineageAudioProcessorEditor::LineageAudioProcessorEditor (LineageAudioProcessor&
         ditherParamAttach->sendInitialUpdate();
     }
 
-    grTrace.setBufferedToImage (true);
-    meterPanel.setBufferedToImage (true);
-    startTimerHz (30);
+    startTimerHz (60);
 }
 
 LineageAudioProcessorEditor::~LineageAudioProcessorEditor()
