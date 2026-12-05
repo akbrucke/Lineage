@@ -692,7 +692,7 @@ void LineageAudioProcessorEditor::CalibratedMeterPanel::paint (juce::Graphics& g
 
     drawVerticalTpBar (g, inBar,   inTp,  inHold,  "IN",     false);
     drawVerticalTpBar (g, outBar,  outTp, outHold, "OUT",    false);
-    drawVerticalTpBar (g, lufsBar, shortTermLufs, shortTermLufs, "LUFS-S", true);
+    drawVerticalTpBar (g, lufsBar, shortTermLufs, shortTermLufs, "LUFS", true);
 
     // User-definable Min/Max target zone bracket over LUFS-S bar
     const float minNorm = juce::jlimit (0.0f, 1.0f, (targetMinLufs + 36.0f) / 36.0f);
