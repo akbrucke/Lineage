@@ -27,7 +27,7 @@ Name: "full"; Description: "Full installation (VST3 + CLAP + Manual)"
 Name: "custom"; Description: "Custom installation"; Flags: iscustom
 
 [Components]
-Name: "vst3"; Description: "VST3 Plugin (Lineage.vst3)"; Types: full custom; Flags: fixed
+Name: "vst3"; Description: "VST3 Plugin (Lineage.vst3)"; Types: full custom
 Name: "clap"; Description: "CLAP Plugin (Lineage.clap)"; Types: full custom
 Name: "manual"; Description: "User Manual (PDF)"; Types: full custom
 
