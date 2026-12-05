@@ -1,3 +1,5 @@
+![GitHub Release](https://img.shields.io/github/v/release/akbrucke/Lineage?color=%23FE5D26) [![Windows](https://custom-icon-badges.demolab.com/badge/Windows-0078D6?logo=windows11&logoColor=white)](#) [![Arch Linux](https://img.shields.io/badge/Arch%20Linux-1793D1?logo=arch-linux&logoColor=fff)](#)
+
 # Lineage
 Dual-stage true peak mastering limiter, vibe-coded and then refined with a human touch  
 
