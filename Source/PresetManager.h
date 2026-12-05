@@ -19,14 +19,35 @@ public:
         std::vector<std::pair<juce::String, float>> values;
     };
 
+    static juce::File resolveDefaultPresetDirectory (const juce::String& companyName = "Hanging Puppet Audio",
+                                                     const juce::String& pluginName  = "Lineage")
+    {
+       #if JUCE_WINDOWS
+        return juce::File::getSpecialLocation (juce::File::userDocumentsDirectory)
+            .getChildFile ("VST3 Presets")
+            .getChildFile (companyName)
+            .getChildFile (pluginName);
+       #elif JUCE_MAC
+        return juce::File::getSpecialLocation (juce::File::userHomeDirectory)
+            .getChildFile ("Library")
+            .getChildFile ("Audio")
+            .getChildFile ("Presets")
+            .getChildFile (companyName)
+            .getChildFile (pluginName);
+       #else
+        return juce::File::getSpecialLocation (juce::File::userHomeDirectory)
+            .getChildFile (".clap")
+            .getChildFile ("presets")
+            .getChildFile (companyName)
+            .getChildFile (pluginName);
+       #endif
+    }
+
     explicit PresetManager (juce::AudioProcessorValueTreeState& stateToManage,
                             const juce::String& companyName = "Hanging Puppet Audio",
                             const juce::String& pluginName  = "Lineage")
         : apvts (stateToManage),
-          presetDirectory (juce::File::getSpecialLocation (juce::File::userDocumentsDirectory)
-                               .getChildFile ("VST3 Presets")
-                               .getChildFile (companyName)
-                               .getChildFile (pluginName))
+          presetDirectory (resolveDefaultPresetDirectory (companyName, pluginName))
     {
         if (! presetDirectory.exists())
             presetDirectory.createDirectory();
