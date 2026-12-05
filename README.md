@@ -31,12 +31,14 @@ The right-hand column provides mastering-grade true-peak and loudness metering c
 
 ## Screenshots  
 
-<img width="840" height="584" alt="Lineage" src="https://github.com/user-attachments/assets/00b6fff7-d132-4d7b-ae8d-6181879e64e3" />  
+<img width="840" height="584" alt="Lineage" src="https://github.com/user-attachments/assets/a26060ac-44d2-45f7-beeb-7217a060a572" />  
 
 ## Installation
-Currently, Lineage is released for Windows 10/11 only, in VST3 and CLAP format. Mac and Linux releases are coming soon. To grab the latest prebuilt release, head to the [releases page.](https://github.com/akbrucke/Lineage/releases) Included with the release download is a thorough user manual. If building from source, Lineage uses CMake and automatically fetches JUCE (`9.0.5`), OPUS (`v1.5.2`), and CLAP (if needed) during configuration.  
+Currently, Lineage is released for Windows (VST3, CLAP) and Linux (CLAP). Mac releases coming soon. To grab the latest prebuilt release, head to the [releases page.](https://github.com/akbrucke/Lineage/releases) Included with the release download is a thorough user manual.  
 
-## Building from Source (Windows VST3)  
+If building from source, Lineage uses CMake and automatically fetches JUCE (`9.0.5`), OPUS (`v1.5.2`), and CLAP (if needed) during configuration.   
+
+## Building from Source (Windows)  
 
 ### Prerequisites
 * **Git**
@@ -52,10 +54,11 @@ Currently, Lineage is released for Windows 10/11 only, in VST3 and CLAP format. 
 And then compile the release build:  
 `cmake --build build --config Release`
 
-3. Locate & Install the VST3 Plugin  
-The finished VST3 bundle will be located in `build\Lineage_artefacts\Release\VST3\Lineage.vst3`  
+3. Locate & Install the VST3/CLAP Plugin  
+The finished VST3 bundle/CLAP plugin will be located in `build\Lineage_artefacts\Release`  
 Copy `Lineage.vst3` into your system VST3 folder so your DAW can detect it.  
-On Windows, this would be: `C:\Program Files\Common Files\VST3\`
+On Windows, this would be: `C:\Program Files\Common Files\VST3\`  
+Or, for CLAP, copy `Lineage.clap` into `C:\Program Files\Common Files\CLAP`  
 
 ## Building from Source (macOS, Apple silicon, VST3)
 
@@ -74,19 +77,21 @@ On Windows, this would be: `C:\Program Files\Common Files\VST3\`
 `cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release`   
 then `cmake --build build`  
 
-3. Locate & Install the VST3 Plugin  
-The finished VST3 bundle will be located in `build\Lineage_artefacts\Release\VST3\Lineage.vst3`  
+3. Locate & Install the VST3/AU Plugin  
+The finished VST3/AU bundles will be located in `build\Lineage_artefacts\Release`  
 Copy `Lineage.vst3` into your system VST3 folder so your DAW can detect it.  
 On macOS, this would be: `~/Library/Audio/Plug-Ins/VST3/`  
+Or, for AU, copy `Lineage.component` into `~/Library/Audio/Plug-Ins/Components/`  
 
-- *Note that Logic Pro and GarageBand only load Audio Units, so they won't see the VST3*  
+- *Note that macOS AU builds are untested currently*  
 
 ## Building from Source (Linux, CLAP)  
 
 ### Prerequisites  
+
 - Lineage requires standard C++ build tools along with X11, FreeType, ALSA, and WebKit/GTK to compile CLAP targets on Linux. The CMakeLists.txt automatically fetches JUCE, OPUS, and CLAP.  
 
-### Build Steps
+### Build Steps  
 
 1. Clone the repository  
 
@@ -101,5 +106,5 @@ Copy `Lineage.clap` into your local CLAP folder so your DAW can detect it:
 `~/.clap` 
 
 ## Changelog  
-Lineage V1.00 (Built December 6th, 2026)  
+Lineage V1.00 (Built December 5th, 2026)  
 -Released  
