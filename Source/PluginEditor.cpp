@@ -532,6 +532,10 @@ void LineageAudioProcessorEditor::CalibratedMeterPanel::updateReadings (float in
                                                                         float momLufs,
                                                                         float stLufs)
 {
+    const float prevIn  = inTp;
+    const float prevOut = outTp;
+    const float prevSt  = shortTermLufs;
+
     inTp  = (inTpDb >= inTp)   ? inTpDb  : std::max (inTpDb,  inTp  - 0.65f);
     outTp = (outTpDb >= outTp) ? outTpDb : std::max (outTpDb, outTp - 0.65f);
 
@@ -543,9 +547,17 @@ void LineageAudioProcessorEditor::CalibratedMeterPanel::updateReadings (float in
 
     momentaryLufs = momLufs;
     shortTermLufs = stLufs;
-    repaint();
-}
 
+    // Avoid 30 Hz repaints when playback is stopped and meters have settled
+    if (std::abs (inTp - prevIn) > 0.02f
+        || std::abs (outTp - prevOut) > 0.02f
+        || std::abs (shortTermLufs - prevSt) > 0.05f
+        || inHoldTicks == 0
+        || outHoldTicks == 0)
+    {
+        repaint();
+    }
+}
 void LineageAudioProcessorEditor::CalibratedMeterPanel::mouseDown (const juce::MouseEvent& e)
 {
     if (e.y < getHeight() - 105)
@@ -706,7 +718,7 @@ void LineageAudioProcessorEditor::CalibratedMeterPanel::paint (juce::Graphics& g
 
     auto line2 = readoutArea.removeFromTop (15.0f);
     g.setColour (LineagePalette::silverText);
-    g.drawText ("LUFS-S: " + (shortTermLufs > -90.0f ? juce::String (shortTermLufs, 1) : "-inf"),
+    g.drawText ("LUFS: " + (shortTermLufs > -90.0f ? juce::String (shortTermLufs, 1) : "-inf"),
                 line2.toNearestInt(), juce::Justification::centred, false);
 
     auto line3 = readoutArea;
@@ -799,7 +811,9 @@ LineageAudioProcessorEditor::LineageAudioProcessorEditor (LineageAudioProcessor&
         ditherParamAttach->sendInitialUpdate();
     }
 
-    startTimerHz (60);
+    grTrace.setBufferedToImage (true);
+    meterPanel.setBufferedToImage (true);
+    startTimerHz (30);
 }
 
 LineageAudioProcessorEditor::~LineageAudioProcessorEditor()
