@@ -160,7 +160,7 @@ private:
 
     // Inverness-style LED Toggle Buttons
     juce::ToggleButton transientSoloBtn { "TRANSIENT SOLO" };
-    juce::ToggleButton codecModeBtn     { "CODEC -1.0 dBTP" };
+    juce::ToggleButton codecModeBtn     { "OPUS 128k" };
 
     // Primary Knobs (Large 128-frame Blender strip)
     BlenderFilmstripKnob inputGainKnob;
@@ -184,6 +184,14 @@ private:
     juce::Rectangle<int> mainStageCard;
     juce::Rectangle<int> ballisticsCard;
     juce::Rectangle<int> meterCard;
+
+    juce::Rectangle<int> ditherCard;
+    juce::TextButton ditherOffBtn    { "OFF" };
+    juce::TextButton dither24Btn     { "24B" };
+    juce::TextButton dither16Btn     { "16B" };
+    juce::TextButton dither16NsBtn   { "16B NS" };
+    std::unique_ptr<juce::ParameterAttachment> ditherParamAttach;
+    void updateDitherButtonStates (int modeIndex);
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (LineageAudioProcessorEditor)
 };

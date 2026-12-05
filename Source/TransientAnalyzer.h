@@ -64,11 +64,11 @@ public:
     {
         // Sum to mono energy for sidechain structural analysis
         const float mono = 0.5f * (std::abs (inL) + std::abs (inR));
-
-        const float low = lowPass250.processSample (0, mono);
+        
+        const float low     = lowPass250.processSample (0, mono);
         const float midHigh = highPass250.processSample (0, mono);
-        const float mid = lowPass4k.processSample (0, midHigh);
-        const float high = highPass4k.processSample (0, midHigh);
+        const float mid     = lowPass4k.processSample (0, midHigh);
+        const float high    = highPass4k.processSample (0, midHigh);
 
         const float confLow  = lowBand.process (std::abs (low));
         const float confMid  = midBand.process (std::abs (mid));

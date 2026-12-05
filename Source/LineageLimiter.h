@@ -21,7 +21,6 @@ public:
         float transientReleaseMs = 5.0f;   // 2.0 to 15.0 ms
         float programReleaseMs   = 100.0f; // 30.0 to 300.0 ms
         bool  transientSolo      = false;  // Auditions isolated transient reduction delta
-        bool  codecMode          = false;  // Auto -1.0 dBTP ceiling + lossy codec audition
     };
 
     struct TelemetrySample
@@ -82,14 +81,6 @@ public:
         postTrimGrDb = 0.0f;
         postTrimRelCoeff = static_cast<float> (std::exp (-1.0 / (sampleRate * 0.012)));
 
-        // Codec audition filters (~17.5 kHz AAC/MP3 psychoacoustic low-pass + pre-echo transient ring)
-        const double codecCutoff = std::min (17500.0, sampleRate * 0.45);
-        codecLpCoeff = static_cast<float> (std::exp (-2.0 * juce::MathConstants<double>::pi * codecCutoff / sampleRate));
-        codecLpStateL = 0.0f;
-        codecLpStateR = 0.0f;
-        codecPrevL    = 0.0f;
-        codecPrevR    = 0.0f;
-
         smoothedInputGain.reset (sampleRate, 0.015);
         smoothedInputGain.setCurrentAndTargetValue (1.0f);
 
@@ -118,10 +109,6 @@ public:
         postRingWriteIdx = 0;
 
         postTrimGrDb = 0.0f;
-        codecLpStateL = 0.0f;
-        codecLpStateR = 0.0f;
-        codecPrevL    = 0.0f;
-        codecPrevR    = 0.0f;
     }
 
     int getLatencySamples() const noexcept
@@ -150,16 +137,7 @@ public:
         smoothedInputGain.setTargetValue (juce::Decibels::decibelsToGain (params.inputGainDb));
         smoothedSoloMix.setTargetValue (params.transientSolo ? 1.0f : 0.0f);
 
-        // When Codec Mode is active, auto-lower ceiling to at least -1.0 dBTP and boost transient relief slightly
-        const float activeCeilingDb = params.codecMode
-            ? std::min (params.ceilingDb, -1.0f)
-            : params.ceilingDb;
-
-        const float activeSplit = params.codecMode
-            ? juce::jlimit (0.0f, 1.0f, params.transientSplit + 0.10f)
-            : params.transientSplit;
-
-        const float ceilingLinear = juce::Decibels::decibelsToGain (activeCeilingDb);
+        const float ceilingLinear = juce::Decibels::decibelsToGain (params.ceilingDb);
         const float strictCeiling = ceilingLinear * 0.9988f;
 
         auto* left  = buffer.getWritePointer (0);
@@ -187,9 +165,8 @@ public:
             const float truePeak = detector.processSample (drivenL, drivenR);
             const float preGainTruePeak = truePeak / std::max (inGain, 1.0e-6f);
             blockMaxInTp = std::max (blockMaxInTp, preGainTruePeak);
-            const float alpha    = transientAnalyzer.processSample (drivenL, drivenR, activeSplit);
 
-            blockMaxInTp = std::max (blockMaxInTp, truePeak);
+            const float alpha = transientAnalyzer.processSample (drivenL, drivenR, params.transientSplit);
 
             // 3. Primary Gain Computer
             const float primaryGain = gainComputer.processSample (
@@ -259,32 +236,6 @@ public:
             const float totalGrNow = gainComputer.getLastGainReductionDb() + postTrimGrDb;
             blockMaxTotalGr = std::max (blockMaxTotalGr, totalGrNow);
 
-            // Optional Lossy Codec Audition (AAC/Vorbis perceptual bandlimit + M/S quantization + transient edge)
-            if (params.codecMode)
-            {
-                // 1. Psychoacoustic HF roll-off (~17.5 kHz)
-                codecLpStateL = outL + codecLpCoeff * (codecLpStateL - outL);
-                codecLpStateR = outR + codecLpCoeff * (codecLpStateR - outR);
-
-                // 2. Perceptual M/S subband quantization (simulates 192-256 kbps AAC bit-pool allocation)
-                float mid  = 0.5f * (codecLpStateL + codecLpStateR);
-                float side = 0.5f * (codecLpStateL - codecLpStateR);
-
-                constexpr float midStep  = 1.0f / 2048.0f;
-                constexpr float sideStep = 1.0f / 768.0f;
-                mid  = std::round (mid  / midStep)  * midStep;
-                side = std::round (side / sideStep) * sideStep;
-
-                // 3. Subtle MDCT pre-echo dispersion on sharp edges
-                const float encL = (mid + side) * 0.96f + codecPrevL * 0.04f;
-                const float encR = (mid - side) * 0.96f + codecPrevR * 0.04f;
-                codecPrevL = mid + side;
-                codecPrevR = mid - side;
-
-                outL = encL;
-                outR = encR;
-            }
-
             // Optional Transient Signal Solo (auditions isolated transient reduction delta)
             if (soloMix > 0.0001f)
             {
@@ -345,12 +296,6 @@ private:
 
     float postTrimGrDb = 0.0f;
     float postTrimRelCoeff = 0.998f;
-
-    float codecLpCoeff  = 0.1f;
-    float codecLpStateL = 0.0f;
-    float codecLpStateR = 0.0f;
-    float codecPrevL    = 0.0f;
-    float codecPrevR    = 0.0f;
 
     TelemetrySample lastTelemetry;
 

@@ -218,13 +218,16 @@ void LineageLookAndFeel::drawButtonBackground (juce::Graphics& g, juce::Button& 
                                                bool shouldDrawButtonAsDown)
 {
     auto bounds = button.getLocalBounds().toFloat().reduced (0.5f);
-    g.setColour (shouldDrawButtonAsDown ? LineagePalette::cardEmeraldBlack
-                                        : LineagePalette::bezelBlack);
+    const bool toggled = button.getToggleState();
+
+    g.setColour ((shouldDrawButtonAsDown || toggled) ? LineagePalette::cardEmeraldBlack
+                                                     : LineagePalette::bezelBlack);
     g.fillRoundedRectangle (bounds, 4.5f);
 
-    g.setColour (shouldDrawButtonAsHighlighted ? LineagePalette::silverText.withAlpha (0.55f)
-                                               : LineagePalette::silverText.withAlpha (0.26f));
-    g.drawRoundedRectangle (bounds, 4.5f, 1.0f);
+    g.setColour (toggled ? LineagePalette::tigerFlame
+                         : (shouldDrawButtonAsHighlighted ? LineagePalette::silverText.withAlpha (0.55f)
+                                                          : LineagePalette::silverText.withAlpha (0.26f)));
+    g.drawRoundedRectangle (bounds, 4.5f, toggled ? 1.4f : 1.0f);
 }
 
 LineageAudioProcessorEditor::BlenderFilmstripKnob::BlenderFilmstripKnob (
@@ -771,6 +774,31 @@ LineageAudioProcessorEditor::LineageAudioProcessorEditor (LineageAudioProcessor&
     transientSoloAttach = std::make_unique<ButtonAttachment> (audioProcessor.apvts, "transientSolo", transientSoloBtn);
     codecModeAttach     = std::make_unique<ButtonAttachment> (audioProcessor.apvts, "codecMode", codecModeBtn);
 
+    auto* ditherButtons = new juce::TextButton* [4] { &ditherOffBtn, &dither24Btn, &dither16Btn, &dither16NsBtn };
+    for (int i = 0; i < 4; ++i)
+    {
+        auto* btn = ditherButtons[i];
+        btn->setClickingTogglesState (false);
+        btn->setColour (juce::TextButton::textColourOffId, LineagePalette::silverMuted);
+        btn->setColour (juce::TextButton::textColourOnId,  LineagePalette::silverBright);
+        btn->onClick = [this, i]
+        {
+            if (ditherParamAttach != nullptr)
+                ditherParamAttach->setValueAsCompleteGesture (static_cast<float> (i));
+        };
+        addAndMakeVisible (btn);
+    }
+    delete[] ditherButtons;
+
+    if (auto* ditherParam = audioProcessor.apvts.getParameter ("ditherMode"))
+    {
+        ditherParamAttach = std::make_unique<juce::ParameterAttachment> (
+            *ditherParam,
+            [this] (float newVal) { updateDitherButtonStates (static_cast<int> (std::round (newVal))); },
+            nullptr);
+        ditherParamAttach->sendInitialUpdate();
+    }
+
     startTimerHz (60);
 }
 
@@ -896,6 +924,7 @@ void LineageAudioProcessorEditor::paint (juce::Graphics& g)
     drawSectionCard (mainStageCard,  "DRIVE & CEILING");
     drawSectionCard (ballisticsCard, "TRANSIENT SEPARATION & BALLISTICS");
     drawSectionCard (meterCard,      "");
+    drawSectionCard (ditherCard,     "DITHER");
 }
 
 void LineageAudioProcessorEditor::resized()
@@ -924,9 +953,26 @@ void LineageAudioProcessorEditor::resized()
     // Main Workspace Padding
     auto content = area.reduced (14, 14);
 
-    // Right Column: Calibrated Metering Card (190 px wide)
-    meterCard = content.removeFromRight (190);
+    // Right Column: Calibrated Metering Card + Compact Dither Card (190 px wide)
+    auto rightCol = content.removeFromRight (190);
+    ditherCard    = rightCol.removeFromBottom (58);
+    rightCol.removeFromBottom (10);
+    meterCard     = rightCol;
     meterPanel.setBounds (meterCard);
+
+    {
+        auto dInner = ditherCard.reduced (10, 8).withTrimmedTop (18);
+        const int gap = 4;
+        const int btnW = (dInner.getWidth() - gap * 3) / 4;
+        ditherOffBtn.setBounds  (dInner.removeFromLeft (btnW));
+        dInner.removeFromLeft (gap);
+        dither24Btn.setBounds   (dInner.removeFromLeft (btnW));
+        dInner.removeFromLeft (gap);
+        dither16Btn.setBounds   (dInner.removeFromLeft (btnW));
+        dInner.removeFromLeft (gap);
+        dither16NsBtn.setBounds (dInner);
+    }
+
     content.removeFromRight (14);
 
     // Top-Left: Inverness Recessed Screen GR Trace Display (154 px tall)
@@ -953,5 +999,18 @@ void LineageAudioProcessorEditor::resized()
         transientSplitKnob.setBounds   (inner.removeFromLeft (colW).reduced (4, 0));
         transientReleaseKnob.setBounds (inner.removeFromLeft (colW).reduced (4, 0));
         programReleaseKnob.setBounds   (inner.reduced (4, 0));
+    }
+}
+
+void LineageAudioProcessorEditor::updateDitherButtonStates (int modeIndex)
+{
+    juce::TextButton* btns[4] = { &ditherOffBtn, &dither24Btn, &dither16Btn, &dither16NsBtn };
+    for (int i = 0; i < 4; ++i)
+    {
+        const bool active = (i == modeIndex);
+        btns[i]->setToggleState (active, juce::dontSendNotification);
+        btns[i]->setColour (juce::TextButton::textColourOffId,
+                            active ? LineagePalette::silverBright : LineagePalette::silverMuted);
+        btns[i]->repaint();
     }
 }

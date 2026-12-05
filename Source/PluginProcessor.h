@@ -2,6 +2,8 @@
 #include <JuceHeader.h>
 #include "LineageLimiter.h"
 #include "PresetManager.h"
+#include "DitherProcessor.h"
+#include "OpusCodecAuditor.h"
 #include <atomic>
 #include <array>
 
@@ -106,6 +108,19 @@ private:
     float accumMaxGr           = 0.0f;
     float accumMaxSustGr       = 0.0f;
     float accumMaxInDb         = -60.0f;
+
+    lineage::OpusCodecAuditor opusAuditor;
+    lineage::DitherProcessor ditherProcessor;
+
+    // ITU-R BS.1770-4 K-weighting filters (Stage 1: +4dB High Shelf, Stage 2: 38Hz High-Pass)
+    juce::dsp::IIR::Filter<float> kwShelfL, kwShelfR;
+    juce::dsp::IIR::Filter<float> kwHpfL, kwHpfR;
+
+    // True rectangular sliding history (30 x 100ms blocks = 3.0s Short-Term, 4 blocks = 400ms Momentary)
+    std::array<double, 30> lufsHopRing {};
+    int lufsHopWriteIdx = 0;
+    double lufsAccumEnergy = 0.0;
+    int lufsAccumSamples = 0;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (LineageAudioProcessor)
 };

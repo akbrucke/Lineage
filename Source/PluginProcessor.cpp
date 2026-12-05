@@ -66,6 +66,12 @@ juce::AudioProcessorValueTreeState::ParameterLayout LineageAudioProcessor::creat
         "Codec Mode",
         false));
 
+    params.push_back (std::make_unique<juce::AudioParameterChoice> (
+        juce::ParameterID { "ditherMode", 1 },
+        "Dither",
+        juce::StringArray { "Off", "24-Bit TPDF", "16-Bit TPDF", "16-Bit Shaped" },
+        0));
+
     return { params.begin(), params.end() };
 }
 
@@ -84,6 +90,51 @@ void LineageAudioProcessor::prepareToPlay (double sampleRate, int samplesPerBloc
     accumMaxInDb    = -60.0f;
     momentaryMeanSq = 0.0f;
     shortTermMeanSq = 0.0f;
+
+    // ITU-R BS.1770-4 K-weighting biquad coefficients (exact bilinear transform for any sample rate)
+    auto makeKWeightingShelf = [] (double fs)
+    {
+        const double db = 3.999843853973347;
+        const double f0 = 1681.974450955533;
+        const double Q  = 0.7071752369554196;
+        const double K  = std::tan (juce::MathConstants<double>::pi * f0 / fs);
+        const double Vh = std::pow (10.0, db / 20.0);
+        const double Vb = std::pow (Vh, 0.4996667741545416);
+        const double a0 = 1.0 + K / Q + K * K;
+        return juce::dsp::IIR::Coefficients<float>::Ptr (new juce::dsp::IIR::Coefficients<float> (
+            static_cast<float> ((Vh + Vb * K / Q + K * K) / a0),
+            static_cast<float> (2.0 * (K * K - Vh) / a0),
+            static_cast<float> ((Vh - Vb * K / Q + K * K) / a0),
+            1.0f,
+            static_cast<float> (2.0 * (K * K - 1.0) / a0),
+            static_cast<float> ((1.0 - K / Q + K * K) / a0)));
+    };
+
+    auto makeKWeightingHpf = [] (double fs)
+    {
+        const double f0 = 38.13547087602444;
+        const double Q  = 0.5003270373238773;
+        const double K  = std::tan (juce::MathConstants<double>::pi * f0 / fs);
+        const double a0 = 1.0 + K / Q + K * K;
+        return juce::dsp::IIR::Coefficients<float>::Ptr (new juce::dsp::IIR::Coefficients<float> (
+            1.0f, -2.0f, 1.0f,
+            1.0f,
+            static_cast<float> (2.0 * (K * K - 1.0) / a0),
+            static_cast<float> ((1.0 - K / Q + K * K) / a0)));
+    };
+
+    kwShelfL.coefficients = kwShelfR.coefficients = makeKWeightingShelf (sampleRate);
+    kwHpfL.coefficients   = kwHpfR.coefficients   = makeKWeightingHpf (sampleRate);
+    kwShelfL.reset(); kwShelfR.reset();
+    kwHpfL.reset();   kwHpfR.reset();
+    lufsHopRing.fill (0.0);
+    lufsHopWriteIdx = 0;
+    lufsAccumEnergy = 0.0;
+    lufsAccumSamples = 0;
+
+    opusAuditor.prepare (sampleRate, samplesPerBlock);
+    setLatencySamples (limiter.getLatencySamples() + opusAuditor.getLatencySamples());
+    ditherProcessor.reset();
 }
 
 void LineageAudioProcessor::releaseResources()
@@ -125,7 +176,6 @@ void LineageAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce
     params.transientReleaseMs = transientReleaseParam->load (std::memory_order_relaxed);
     params.programReleaseMs   = programReleaseParam->load (std::memory_order_relaxed);
     params.transientSolo      = transientSoloParam->load (std::memory_order_relaxed) >= 0.5f;
-    params.codecMode          = codecModeParam->load (std::memory_order_relaxed) >= 0.5f;
 
     // Measure raw pre-gain input peak before Input Gain trim is applied
     const float rawInL = buffer.getMagnitude (0, 0, numSamples);
@@ -136,34 +186,97 @@ void LineageAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce
     // Process block
     limiter.processBlock (buffer, params);
 
-    // Pull true-peak & GR telemetry from limiter
+    const bool codecOn = codecModeParam->load (std::memory_order_relaxed) > 0.5f;
+    opusAuditor.processBlock (buffer, codecOn);
+
     const auto telem = limiter.getLastBlockTelemetry();
-    currentOutputTpDb.store (telem.outputTpDb, std::memory_order_relaxed);
+    float measuredOutTpDb = telem.outputTpDb;
+
+    if (codecOn && buffer.getNumChannels() >= 2)
+    {
+        const auto* postL = buffer.getReadPointer (0);
+        const auto* postR = buffer.getReadPointer (1);
+        float maxPostLinear = 0.0f;
+
+        // 4x Catmull-Rom inter-sample true-peak check on the post-Opus buffer
+        for (int i = 1; i < buffer.getNumSamples() - 2; ++i)
+        {
+            for (int ch = 0; ch < 2; ++ch)
+            {
+                const float* p = (ch == 0) ? postL : postR;
+                const float y0 = p[i - 1], y1 = p[i], y2 = p[i + 1], y3 = p[i + 2];
+                maxPostLinear = std::max (maxPostLinear, std::abs (y1));
+
+                for (int sub = 1; sub <= 3; ++sub)
+                {
+                    const float t  = 0.25f * static_cast<float> (sub);
+                    const float t2 = t * t;
+                    const float t3 = t2 * t;
+                    const float interp = 0.5f * ((2.0f * y1)
+                                               + (-y0 + y2) * t
+                                               + (2.0f * y0 - 5.0f * y1 + 4.0f * y2 - y3) * t2
+                                               + (-y0 + 3.0f * y1 - 3.0f * y2 + y3) * t3);
+                    maxPostLinear = std::max (maxPostLinear, std::abs (interp));
+                }
+            }
+        }
+
+        const float postOpusTpDb = juce::Decibels::gainToDecibels (maxPostLinear, -100.0f);
+        measuredOutTpDb = std::max (measuredOutTpDb, postOpusTpDb);
+    }
+
+    currentOutputTpDb.store (measuredOutTpDb, std::memory_order_relaxed);
     currentGainReductionDb.store (telem.totalGrDb, std::memory_order_relaxed);
 
     // Compute stereo RMS power for Momentary (400 ms) & Short-Term (3.0 s) LUFS readouts
+    // Compute ITU-R BS.1770-4 K-weighted stereo power for Momentary (400 ms) & Short-Term (3.0 s) LUFS
     const auto* outL = buffer.getReadPointer (0);
     const auto* outR = buffer.getReadPointer (1);
-    double sumSq = 0.0;
+
+    const int hopSamples = std::max (1, static_cast<int> (std::llround (currentSampleRate * 0.100)));
+
     for (int i = 0; i < numSamples; ++i)
-        sumSq += static_cast<double> (outL[i]) * outL[i] + static_cast<double> (outR[i]) * outR[i];
+    {
+        const float kwL = kwHpfL.processSample (kwShelfL.processSample (outL[i]));
+        const float kwR = kwHpfR.processSample (kwShelfR.processSample (outR[i]));
 
-    const float blockPower = static_cast<float> (sumSq / static_cast<double> (numSamples));
-    const float momAlpha   = std::exp (-static_cast<float> (numSamples) / (static_cast<float> (currentSampleRate) * 0.400f));
-    const float stAlpha    = std::exp (-static_cast<float> (numSamples) / (static_cast<float> (currentSampleRate) * 3.000f));
+        lufsAccumEnergy += static_cast<double> (kwL) * kwL + static_cast<double> (kwR) * kwR;
+        ++lufsAccumSamples;
 
-    momentaryMeanSq = blockPower + momAlpha * (momentaryMeanSq - blockPower);
-    shortTermMeanSq = blockPower + stAlpha  * (shortTermMeanSq - blockPower);
+        if (lufsAccumSamples >= hopSamples)
+        {
+            lufsHopRing[static_cast<size_t> (lufsHopWriteIdx)] = lufsAccumEnergy / static_cast<double> (lufsAccumSamples);
+            lufsHopWriteIdx = (lufsHopWriteIdx + 1) % 30;
+            lufsAccumEnergy = 0.0;
+            lufsAccumSamples = 0;
 
-    const float momLufs = (momentaryMeanSq > 1.0e-12f)
-        ? (-0.691f + 10.0f * std::log10 (momentaryMeanSq))
-        : -100.0f;
-    const float stLufs = (shortTermMeanSq > 1.0e-12f)
-        ? (-0.691f + 10.0f * std::log10 (shortTermMeanSq))
-        : -100.0f;
+            // 400 ms Momentary = average of latest 4 x 100 ms hops
+            double momSum = 0.0;
+            for (int h = 0; h < 4; ++h)
+            {
+                const int idx = (lufsHopWriteIdx - 1 - h + 30) % 30;
+                momSum += lufsHopRing[static_cast<size_t> (idx)];
+            }
 
-    currentMomentaryLufs.store (momLufs, std::memory_order_relaxed);
-    currentShortTermLufs.store (stLufs, std::memory_order_relaxed);
+            // 3.0 s Short-Term = average of all 30 x 100 ms hops
+            double stSum = 0.0;
+            for (int h = 0; h < 30; ++h)
+                stSum += lufsHopRing[static_cast<size_t> (h)];
+
+            const float momMeanSq = static_cast<float> (momSum / 4.0);
+            const float stMeanSq  = static_cast<float> (stSum / 30.0);
+
+            const float momLufs = (momMeanSq > 1.0e-12f)
+                ? (-0.691f + 10.0f * std::log10 (momMeanSq))
+                : -100.0f;
+            const float stLufs = (stMeanSq > 1.0e-12f)
+                ? (-0.691f + 10.0f * std::log10 (stMeanSq))
+                : -100.0f;
+
+            currentMomentaryLufs.store (momLufs, std::memory_order_relaxed);
+            currentShortTermLufs.store (stLufs, std::memory_order_relaxed);
+        }
+    }
 
     // Push decimated GR trace frame into lock-free FIFO for UI waveform
     accumMaxGr     = std::max (accumMaxGr, telem.totalGrDb);
@@ -183,6 +296,18 @@ void LineageAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce
         accumMaxGr     = 0.0f;
         accumMaxSustGr = 0.0f; // <-- Reset it here too
         accumMaxInDb   = -60.0f;
+    }
+
+    const int ditherIdx = static_cast<int> (apvts.getRawParameterValue ("ditherMode")->load());
+    const auto ditherMode = static_cast<lineage::DitherMode> (juce::jlimit (0, 3, ditherIdx));
+
+    if (ditherMode != lineage::DitherMode::Off && buffer.getNumChannels() >= 2)
+    {
+        auto* ditherL = buffer.getWritePointer (0);
+        auto* ditherR = buffer.getWritePointer (1);
+
+        for (int i = 0; i < buffer.getNumSamples(); ++i)
+            ditherProcessor.processStereoSample (ditherL[i], ditherR[i], ditherMode);
     }
 }
 

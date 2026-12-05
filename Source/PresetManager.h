@@ -24,9 +24,9 @@ public:
                             const juce::String& pluginName  = "Lineage")
         : apvts (stateToManage),
           presetDirectory (juce::File::getSpecialLocation (juce::File::userDocumentsDirectory)
+                               .getChildFile ("VST3 Presets")
                                .getChildFile (companyName)
-                               .getChildFile (pluginName)
-                               .getChildFile ("Presets"))
+                               .getChildFile (pluginName))
     {
         if (! presetDirectory.exists())
             presetDirectory.createDirectory();

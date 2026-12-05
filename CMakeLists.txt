@@ -13,7 +13,20 @@ FetchContent_Declare(
     GIT_SHALLOW    TRUE
 )
 
-FetchContent_MakeAvailable(JUCE)
+include(FetchContent)
+FetchContent_Declare(
+    opus
+    GIT_REPOSITORY https://gitlab.xiph.org/xiph/opus.git
+    GIT_TAG        v1.5.2
+    GIT_SHALLOW    TRUE
+)
+set(OPUS_BUILD_PROGRAMS OFF CACHE BOOL "" FORCE)
+set(OPUS_BUILD_TESTING  OFF CACHE BOOL "" FORCE)
+set(OPUS_BUILD_SHARED_LIBRARY OFF CACHE BOOL "" FORCE)
+set(OPUS_INSTALL_PKG_CONFIG_MODULE OFF CACHE BOOL "" FORCE)
+set(OPUS_INSTALL_CMAKE_CONFIG_MODULE OFF CACHE BOOL "" FORCE)
+
+FetchContent_MakeAvailable(JUCE opus)
 
 juce_add_plugin(Lineage
     COMPANY_NAME "Hanging Puppet Audio"
@@ -51,6 +64,7 @@ target_sources(Lineage PRIVATE
     Source/LineageLimiter.h
     Source/TransientAnalyzer.h
     Source/TruePeakDetector.h
+    Source/DitherProcessor.h
 )
 
 target_compile_definitions(Lineage PUBLIC
@@ -62,6 +76,7 @@ target_compile_definitions(Lineage PUBLIC
 target_link_libraries(Lineage PRIVATE
     juce::juce_audio_utils
     juce::juce_dsp
+    opus
 PUBLIC
     PluginAssets
     juce::juce_recommended_config_flags
