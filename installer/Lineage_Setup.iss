@@ -19,7 +19,7 @@ ArchitecturesInstallIn64BitMode=x64compatible
 Compression=lzma2/ultra64
 SolidCompression=yes
 WizardStyle=modern
-OutputDir=build\installer
+OutputDir=..\installer_out
 OutputBaseFilename=Lineage-{#MyAppVersion}-Windows-x64-Setup
 
 [Types]
@@ -33,10 +33,10 @@ Name: "manual"; Description: "User Manual (PDF)"; Types: full custom
 
 [Files]
 ; VST3 bundle (recursive copy of the .vst3 folder)
-Source: "build\Lineage_artefacts\Release\VST3\Lineage.vst3\*"; DestDir: "{commoncf}\VST3\Lineage.vst3"; Components: vst3; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "..\build\Lineage_artefacts\Release\VST3\Lineage.vst3\*"; DestDir: "{commoncf}\VST3\Lineage.vst3"; Components: vst3; Flags: ignoreversion recursesubdirs createallsubdirs
 
 ; CLAP single-file binary
-Source: "build\Lineage_artefacts\Release\CLAP\Lineage.clap"; DestDir: "{commoncf}\CLAP"; Components: clap; Flags: ignoreversion
+Source: "..\build\Lineage_artefacts\Release\CLAP\Lineage.clap"; DestDir: "{commoncf}\CLAP"; Components: clap; Flags: ignoreversion
 
 ; User Manual PDF
-Source: "docs\Lineage User Manual.pdf"; DestDir: "{app}"; Components: manual; Flags: ignoreversion
+Source: "..\docs\Lineage User Manual.pdf"; DestDir: "{app}"; Components: manual; Flags: ignoreversion
