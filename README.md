@@ -62,7 +62,7 @@ Copy `Lineage.vst3` into your system VST3 folder so your DAW can detect it.
 On Windows, this would be: `C:\Program Files\Common Files\VST3\`  
 Or, for CLAP, copy `Lineage.clap` into `C:\Program Files\Common Files\CLAP`  
 
-## Building from Source (macOS, Apple silicon, VST3)
+## Building from Source (macOS, Apple silicon)
 
 ### Prerequisites
 * **Xcode Command Line Tools**  
@@ -87,7 +87,7 @@ Or, for AU, copy `Lineage.component` into `~/Library/Audio/Plug-Ins/Components/`
 
 - *Note that macOS AU builds are untested currently*  
 
-## Building from Source (Linux, CLAP)  
+## Building from Source (Linux)  
 
 ### Prerequisites  
 
