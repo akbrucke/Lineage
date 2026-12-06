@@ -6,6 +6,11 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
 include(FetchContent)
 
+set(LOCAL_JUCE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../Deps/JUCE")
+if(EXISTS "${LOCAL_JUCE_DIR}/CMakeLists.txt")
+    set(FETCHCONTENT_SOURCE_DIR_JUCE "${LOCAL_JUCE_DIR}" CACHE PATH "" FORCE)
+endif()
+
 FetchContent_Declare(
     JUCE
     GIT_REPOSITORY https://github.com/juce-framework/JUCE.git
@@ -14,6 +19,12 @@ FetchContent_Declare(
 )
 
 include(FetchContent)
+
+set(LOCAL_OPUS_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../Deps/opus-1.5.2")
+if(EXISTS "${LOCAL_JUCE_DIR}/CMakeLists.txt")
+    set(FETCHCONTENT_SOURCE_DIR_JUCE "${LOCAL_JUCE_DIR}" CACHE PATH "" FORCE)
+endif()
+
 FetchContent_Declare(
     opus
     GIT_REPOSITORY https://gitlab.xiph.org/xiph/opus.git
@@ -27,6 +38,12 @@ set(OPUS_INSTALL_PKG_CONFIG_MODULE OFF CACHE BOOL "" FORCE)
 set(OPUS_INSTALL_CMAKE_CONFIG_MODULE OFF CACHE BOOL "" FORCE)
 
 include(FetchContent)
+
+set(LOCAL_CLAP_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../Deps/clap-juce-extensions")
+if(EXISTS "${LOCAL_JUCE_DIR}/CMakeLists.txt")
+    set(FETCHCONTENT_SOURCE_DIR_JUCE "${LOCAL_JUCE_DIR}" CACHE PATH "" FORCE)
+endif()
+
 FetchContent_Declare(
     clap_juce_extensions
     GIT_REPOSITORY https://github.com/free-audio/clap-juce-extensions.git
