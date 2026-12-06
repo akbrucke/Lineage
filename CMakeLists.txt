@@ -51,7 +51,6 @@ FetchContent_Declare(
     GIT_TAG        main
     GIT_SHALLOW    TRUE
 )
-FetchContent_MakeAvailable(clap_juce_extensions)
 
 FetchContent_MakeAvailable(JUCE opus clap_juce_extensions)
 
