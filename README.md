@@ -85,8 +85,6 @@ Copy `Lineage.vst3` into your system VST3 folder so your DAW can detect it.
 On macOS, this would be: `~/Library/Audio/Plug-Ins/VST3/`  
 Or, for AU, copy `Lineage.component` into `~/Library/Audio/Plug-Ins/Components/`  
 
-- *Note that macOS AU builds are untested currently*  
-
 ## Building from Source (Linux)  
 
 ### Prerequisites  
